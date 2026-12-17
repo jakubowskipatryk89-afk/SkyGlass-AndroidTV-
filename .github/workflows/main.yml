@@ -1,0 +1,48 @@
+
+name: Build Sky Glass Android TV Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison flex build-essential \
+            gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu \
+            clang llvm lld libssl-dev \
+            libelf-dev dwarves python3
+
+      - name: Download Android TV kernel
+        run: |
+          git clone --depth 1 --single-branch \
+            --branch android-tv-deadpool-4.9-android11 \
+            https://android.googlesource.com/kernel/arm64 kernel
+
+      - name: Configure kernel
+        working-directory: kernel
+        run: |
+          make ARCH=arm64 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            LLVM=1 meson64_defconfig
+
+      - name: Build kernel and device trees
+        working-directory: kernel
+        run: |
+          make -j2 ARCH=arm64 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            LLVM=1 Image dtbs
+
+      - name: Save build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyglass-ab301-kernel
+          path: |
+            kernel/arch/arm64/boot/Image
+            kernel/arch/arm64/boot/dts/amlogic/*.dtb
+            kernel/.config
